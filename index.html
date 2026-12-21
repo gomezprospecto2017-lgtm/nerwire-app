@@ -58,6 +58,7 @@ input:focus,select:focus{border-color:var(--c)}
 .tile{background:#fff;border:0;border-radius:16px;padding:8px;text-align:left;cursor:pointer;position:relative}
 .tile .ft{width:100%;height:76px;border-radius:12px;margin-bottom:6px}
 .tile b{display:block;font-size:13px;line-height:1.2;height:31px;overflow:hidden}.tile span{color:var(--c);font-weight:800;font-size:14px}
+.tile .ctl{display:flex;align-items:center;justify-content:space-between;margin-top:6px;background:#f1eff6;border-radius:12px}.tile .ctl i{font-style:normal;font-weight:800;min-width:34px;height:34px;display:grid;place-items:center;font-size:17px;cursor:pointer}.tile .ctl i[data-a=menos],.tile .ctl i[data-a=mas]{color:#fff;background:var(--c);border-radius:10px;font-size:20px}
 .tile .q{position:absolute;top:4px;right:4px;background:var(--c);color:#fff;border-radius:99px;min-width:24px;height:24px;display:grid;place-items:center;font-weight:800;font-size:13px}
 .carro{position:fixed;left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:7;background:var(--c);color:#fff;border:0;border-radius:18px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:16px;box-shadow:0 8px 24px rgba(0,0,0,.2);cursor:pointer}
 .modal{position:fixed;inset:0;background:rgba(10,8,20,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
@@ -308,7 +309,8 @@ function formProd(p){
   const nuevo=!p;p=p||{unidad:'u',alerta:0};let foto=null;
   const m=modal(`<h3>${nuevo?'Nuevo producto':'Editar producto'}</h3>
    <div class="fila" style="margin:10px 0"><div class="ft" id="fv" style="width:72px;height:72px">${p.foto?`<img src="${esc(p.foto)}">`:'📷'}</div>
-    <label class="btn" style="margin:0;color:var(--tx)">📷 ${p.foto?'Cambiar foto':'Tomar foto'}<input id="fo" type="file" accept="image/*" capture="environment" hidden></label></div>
+    <div style="display:flex;flex-direction:column;gap:6px;flex:1"><label class="btn" style="margin:0;color:var(--tx)">📷 Tomar foto<input id="fo" type="file" accept="image/*" capture="environment" hidden></label>
+    <label class="btn" style="margin:0;color:var(--tx)">🖼️ Elegir de la galería<input id="fo2" type="file" accept="image/*" hidden></label></div></div>
    ${nuevo||jefe()?`<label>Nombre</label><input id="no" value="${esc(p.nombre||'')}" maxlength="80">
    <div class="grid2"><div><label>Precio de venta $</label><input id="pr" type="number" step="0.01" inputmode="decimal" value="${p.precio??''}"></div>
    <div><label>Costo $ ${jefe()?'':'(lo ve el dueño)'}</label><input id="co" type="number" step="0.01" inputmode="decimal" value="${p.costo??''}"></div></div>
@@ -319,7 +321,7 @@ function formProd(p){
    ${nuevo&&!dueno()?'<p style="color:var(--mut);font-size:13px;margin-top:8px">El dueño lo verá como «por revisar».</p>':''}
    <button class="btn p full" style="margin-top:14px" id="ok">Guardar</button>`);
   const g=s=>m.querySelector(s);
-  g('#fo').onchange=async e=>{if(!e.target.files[0])return;foto=await achicar(e.target.files[0]);g('#fv').innerHTML=`<img src="${foto}">`};
+  g('#fo').onchange=g('#fo2').onchange=async e=>{if(!e.target.files[0])return;try{foto=await achicar(e.target.files[0]);g('#fv').innerHTML=`<img src="${foto}">`}catch(x){toast('No se pudo leer esa foto')}};
   g('#ok').onclick=async()=>{const d={};if(foto)d.foto=foto;
     if(g('#no')){d.nombre=g('#no').value;if(g('#pr').value!=='')d.precio=+g('#pr').value;if(g('#co').value!=='')d.costo=+g('#co').value;d.alerta=+g('#al').value||0;d.barras=g('#ba').value.trim()}
     else d.nombre=p.nombre;
@@ -332,11 +334,17 @@ async function vVender(){
   const inv=await cargarInv();const q=S.q.toLowerCase();
   const l=inv.filter(p=>p.precio>0&&(!q||p.nombre.toLowerCase().includes(q)||(p.barras||'')==q));
   marco(`<div class="buscar"><input id="q" placeholder="🔍 Buscar o escribir código de barras" value="${esc(S.q)}"></div>
-   <div class="tiles">${l.map(p=>`<button class="tile" data-id="${p.id}">${S.carro[p.id]?`<span class="q">${num(S.carro[p.id],p.unidad)}</span>`:''}<div class="ft">${p.foto?`<img src="${esc(p.foto)}" loading="lazy">`:esc(ini(p.nombre))}</div><b>${esc(p.nombre)}</b><span>${usd(p.precio)}</span>${p.stock!=null&&+p.stock<=0?'<div style="color:var(--rojo);font-size:11px;font-weight:700">AGOTADO</div>':''}</button>`).join('')||'<div class="vacio">Sin productos</div>'}</div>
+   <div class="tiles">${l.map(p=>`<div class="tile" role="button" data-id="${p.id}">${S.carro[p.id]?`<span class="q">${num(S.carro[p.id],p.unidad)}</span>`:''}<div class="ft">${p.foto?`<img src="${esc(p.foto)}" loading="lazy">`:esc(ini(p.nombre))}</div><b>${esc(p.nombre)}</b><span>${usd(p.precio)}</span>${p.stock!=null&&+p.stock<=0?'<div style="color:var(--rojo);font-size:11px;font-weight:700">AGOTADO</div>':''}${S.carro[p.id]?`<div class="ctl"><i data-a="menos">−</i><i data-a="cant">${num(S.carro[p.id],p.unidad)}</i><i data-a="mas">+</i></div>`:''}</div>`).join('')||'<div class="vacio">Sin productos</div>'}</div>
    <div style="height:70px"></div>`,'Vender');
   pintarCarro();
   const qi=$('#q');qi.oninput=()=>{S.q=qi.value;const exacto=inv.find(p=>p.barras&&p.barras==qi.value.trim());if(exacto){sumar(exacto);S.q='';}
     clearTimeout(S.tq);S.tq=setTimeout(async()=>{await vVender();const x=$('#q');x.focus()},exacto?0:250)};
+  app.querySelectorAll('.tile .ctl i').forEach(i=>i.onclick=ev=>{ev.stopPropagation();const id=i.closest('.tile').dataset.id,p=S.inv.find(x=>x.id==id);let a=i.dataset.a;
+    if(p.unidad!='u'&&a!='cant')a='cant';
+    if(a=='mas')S.carro[id]+=1;
+    if(a=='menos')S.carro[id]-=1;
+    if(a=='cant'){const c=prompt('¿Cuántos '+(p.unidad=='u'?'':(UNI[p.unidad]||p.unidad)+' de ')+p.nombre+'? (0 = quitar)',S.carro[id]);if(c==null)return;const v=+String(c).replace(',','.');if(!(v>=0))return;S.carro[id]=Math.round(v*1000)/1000}
+    if(!(S.carro[id]>0))delete S.carro[id];vVender()});
   app.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{const p=S.inv.find(x=>x.id==b.dataset.id);
     if(p.unidad!='u'){const c=prompt('¿Cuántos '+(UNI[p.unidad]||p.unidad)+' de '+p.nombre+'?\n(o escribe $ y el monto, ej: $1)');if(!c)return;
       const v=c.trim().startsWith('$')?(+c.replace(/[^0-9.,]/g,'').replace(',','.'))/p.precio:+c.replace(',','.');if(!(v>0))return;S.carro[p.id]=(S.carro[p.id]||0)+Math.round(v*1000)/1000}
@@ -348,13 +356,13 @@ function pintarCarro(){document.querySelector('.carro')?.remove();const n=Object
   const b=document.createElement('button');b.className='carro';b.innerHTML=`<span>🛒 ${n} producto${n>1?'s':''}</span><span>${usd(totalCarro())} · Cobrar →</span>`;b.onclick=cobrar;document.body.appendChild(b)}
 function cobrar(){
   const tasa=S.me.tasa||0,te=S.me.tasa_eur||0,tu=S.me.tasa_usdt||0;let met=localStorage.getItem('nw_met')||'efectivo_usd';if(!MET.find(x=>x[0]==met))met='efectivo_usd';
-  const en=(t,mo)=>mo=='VES'?bs(t*tasa):mo=='EUR'?(te?eur(t*tasa/te):'—'):mo=='USDT'?(tu?usdt(t*tasa/tu):'—'):usd(t);
+  const en=(t,mo)=>mo=='VES'?bs(t*tasa):mo=='EUR'?eur(t):mo=='USDT'?usdt(t):usd(t);
   const pint=()=>{const t=totalCarro(),mo=MET.find(x=>x[0]==met)[2];
     m.querySelector('.hoja').innerHTML=`<h3>Cobrar</h3>${Object.entries(S.carro).map(([id,c])=>{const p=S.inv.find(x=>x.id==id);return `<div class="lin"><div class="t">${esc(p.nombre)}<small>${usd(p.precio)} × ${num(c,p.unidad)}</small></div>
       <button class="mas" data-m="${id}">−</button><b style="min-width:62px;text-align:right">${usd(p.precio*c)}</b><button class="mas" data-p="${id}">+</button></div>`}).join('')}
      <div class="metodos">${MET.map(([k,t])=>`<button class="${k==met?'on':''}" data-k="${k}">${t}</button>`).join('')}</div>
-     <div class="total">${en(t,mo)}<small>${['USD','VES','EUR','USDT'].filter(x=>x!=mo).map(x=>en(t,x)).filter(x=>x!='—').join(' · ')}</small></div>
-     ${mo!='USD'&&!(mo=='VES'?tasa:mo=='EUR'?te:tu)?'<div class="aviso r">No hay tasa para esta moneda. Fíjala en Más.</div>':''}
+     <div class="total">${en(t,mo)}<small>${mo=='VES'?usd(t):'En bolívares: '+en(t,'VES')}</small></div>
+     ${mo=='VES'&&!tasa?'<div class="aviso r">No hay tasa del dólar. Fíjala en Más.</div>':''}
      <button class="btn v full" style="margin-top:14px;font-size:17px;padding:16px" id="ok">✓ Cobrado</button>
      <button class="btn full" style="margin-top:8px" id="vac">Vaciar</button>`;
     m.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const id=b.dataset.m,p=S.inv.find(x=>x.id==id);S.carro[id]-=p.unidad=='u'?1:S.carro[id];if(S.carro[id]<=0)delete S.carro[id];if(!Object.keys(S.carro).length){m.remove();vVender()}else pint()});
@@ -379,9 +387,7 @@ async function vMas(){
    <h2>🧾 Ventas de hoy (${vh.length})</h2><div class="kpi">${vh.slice(0,40).map(v=>`<div class="lin"><div class="t">${v.items.map(i=>esc(i.nombre)+' ×'+num(i.cantidad,i.unidad)).join(', ')}<small>${v.hora} · ${esc(v.quien)} · ${(MET.find(x=>x[0]==v.metodo)||['','?'])[1]}</small></div><b>${usd(v.total)}</b></div>`).join('')||'<div class="vacio">Todavía no hay ventas hoy</div>'}</div>
    ${eq?`<h2>💵 Tasas del día</h2><div class="kpi"><div style="color:var(--mut);font-size:13.5px">La app usa sola la tasa del BCV. Si quieres usar otra, escríbela aquí (0 = volver a la del BCV).</div>
      <div class="fila" style="margin-top:8px"><input id="ta" type="number" step="0.01" inputmode="decimal" value="${n.tasa_manual||''}" placeholder="${num(S.me.tasa,'L')}"><button class="btn p" id="gt">Guardar</button></div>
-     <div style="color:var(--mut);font-size:13.5px;margin-top:12px">Tasa del USDT: sale sola de Binance (la más alta de compra). Si cobras el USDT a otra tasa, escríbela (0 = la automática).</div>
-     <div class="fila" style="margin-top:8px"><input id="tu" type="number" step="0.01" inputmode="decimal" value="${n.tasa_usdt_manual||''}" placeholder="${S.me.tasa_usdt?num(S.me.tasa_usdt,'L'):''}"><button class="btn p" id="gu">Guardar</button></div>
-     <div style="color:var(--mut);font-size:13px;margin-top:10px">Euro BCV: <b>${S.me.tasa_eur?num(S.me.tasa_eur,'L'):'—'}</b> Bs por € (automático)</div></div>`:''}
+     <div style="color:var(--mut);font-size:13px;margin-top:10px">Dólares, euros y USDT se cobran al mismo número ($40 = 40 € = 40 USDT). Solo los bolívares usan la tasa.${S.me.tasa_usdt?` USDT en Binance hoy: <b>${num(S.me.tasa_usdt,'L')}</b> Bs (por si quieres usarla arriba).`:''}</div></div>`:''}
    <h2>🏪 Mi negocio</h2><div class="kpi"><div class="lin"><div class="t">Código para entrar</div><b>${esc(n.codigo)}</b></div><div class="lin"><div class="t">Plan</div><b>${esc(n.plan)}</b></div>
     <div class="lin"><div class="t">Pagado hasta</div><b>${n.vence_en?new Date(n.vence_en+'T12:00').toLocaleDateString('es-VE'):'—'}</b></div></div>
    ${yaInstalada()?'':'<button class="btn p full btn-inst" style="margin-top:14px" onclick="descargarApp()">📲 Descargar la app en este teléfono</button>'}
