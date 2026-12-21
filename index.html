@@ -104,6 +104,7 @@ body.oscuro .paleta button[data-c="#17151f"]{box-shadow:0 0 0 1px #555}
 .of b{display:block;font-size:15px}.of small{opacity:.9;font-size:12.5px}
 .tag{position:absolute;top:4px;left:4px;background:#e11d48;color:#fff;border-radius:8px;font-size:11px;font-weight:800;padding:2px 6px}
 .paleta{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.paleta button{width:38px;height:38px;border-radius:12px;border:3px solid transparent;cursor:pointer}.paleta button.on{border-color:var(--tx)}
+.mixl{background:var(--fondo2,#f1f5f9);border-radius:12px;padding:10px;margin-top:10px}.mixl input{width:100%;margin-top:6px;font-size:18px}.mixl .metodos{margin-top:6px}body.oscuro .mixl{background:#1e293b}
 </style>
 </head>
 <body>
@@ -393,20 +394,49 @@ function cobrar(){
   const tasa=S.me.tasa||0,te=S.me.tasa_eur||0,tu=S.me.tasa_usdt||0;const md={USD:'efectivo_usd',EUR:'efectivo_eur',USDT:'usdt'}[MON()];let met=localStorage.getItem('nw_met')||md;if(!MET.find(x=>x[0]==met))met=md;
   const tasaDe=mo=>mo=='VES'||mo==MON()?tasa:mo=='EUR'?te:mo=='USDT'?tu:(S.me.tasa_bcv||0);
   const en=(t,mo)=>mo=='VES'?bs(t*tasa):mo=='EUR'?eur(t):mo=='USDT'?usdt(t):dolar(t);
+  const DIV=MET.filter(x=>x[2]!='VES'),BSM=MET.filter(x=>x[2]=='VES');
+  let mix=localStorage.getItem('nw_mix')=='1',dm=DIV.find(x=>x[0]==met)?met:md,bm='pago_movil',dv='',bv='',bvMano=false;
+  const nume=x=>{x=String(x||'').trim().replace(/\s/g,'');if(x.includes(','))x=x.replace(/\./g,'').replace(',','.');const v=parseFloat(x);return isFinite(v)&&v>0?v:0};
+  const cuentaMix=()=>{const t=totalCarro(),d=nume(dv),b=nume(bv);const cubre=d+(tasa?b/tasa:0);return {t,d,b,falta:Math.round((t-cubre)*100)/100}};
+  const updMix=()=>{const t=totalCarro();if(!bvMano){const r=Math.max(0,t-nume(dv));bv=r>0&&tasa?(Math.round(r*tasa*100)/100).toFixed(2).replace('.',','):'';const i=m.querySelector('#bv');if(i)i.value=bv}
+    const c=cuentaMix(),e=m.querySelector('#est');if(!e)return;
+    e.className='aviso'+(c.falta>0.009?' r':'');e.style.marginTop='10px';e.style.background=c.falta>0.009?'':'#dcfce7';e.style.color=c.falta>0.009?'':'#166534';
+    e.innerHTML=c.falta>0.009?`Falta: <b>${usd(c.falta)}</b> (${bs(c.falta*tasa)})`:c.falta<-0.009?`Vuelto: <b>${usd(-c.falta)}</b> (${bs(-c.falta*tasa)})`:'✓ Completo';
+    m.querySelector('#ok').disabled=c.falta>0.009||(!c.d&&!c.b)};
   const pint=()=>{const t=totalCarro(),mo=MET.find(x=>x[0]==met)[2];
     m.querySelector('.hoja').innerHTML=`<h3>Cobrar</h3>${Object.entries(S.carro).map(([id,c])=>{const p=S.inv.find(x=>x.id==id);return `<div class="lin"><div class="t">${esc(p.nombre)}<small>${usd(p.precio)} × ${num(c,p.unidad)}</small></div>
       <button class="mas" data-m="${id}">−</button><b style="min-width:62px;text-align:right">${usd(p.precio*c-descLinea(p,c))}${descLinea(p,c)?`<small style="display:block;color:#e11d48;font-size:11px">oferta −${usd(descLinea(p,c))}</small>`:''}</b><button class="mas" data-p="${id}">+</button></div>`}).join('')}
      ${ahorroCarro()?`<div class="aviso" style="background:#ffe4e6;color:#9f1239;margin-top:8px">🔥 Ofertas aplicadas: −${usd(ahorroCarro())}</div>`:''}
+     <div class="metodos modos" style="margin-top:12px"><button class="${!mix?'on':''}" data-mx="0">Un solo pago</button><button class="${mix?'on':''}" data-mx="1">💵 + Bs  Pago mixto</button></div>
+     ${mix?`<div class="total">${usd(t)}<small>${tasa?'En bolívares: '+bs(t*tasa)+' · tasa '+(S.me.negocio.tasa_manual?'tuya':TASA_NOM[MON()])+' '+num(tasa,'L'):''}</small></div>
+     <div class="mixl"><b>En divisas</b> <span style="color:var(--mut);font-size:12.5px">(efectivo, Binance, Zelle… cuentan como ${SIMB[MON()]||'$'})</span>
+       <div class="metodos" id="dms">${DIV.map(([k,tt])=>`<button class="${k==dm?'on':''}" data-dm="${k}">${tt}</button>`).join('')}</div>
+       <input id="dv" inputmode="decimal" placeholder="Cuánto en ${SIMB[MON()]||'$'}" value="${esc(dv)}"></div>
+     <div class="mixl"><b>En bolívares</b> <span style="color:var(--mut);font-size:12.5px">(lo que falta, a la tasa de hoy)</span>
+       <div class="metodos" id="bms">${BSM.map(([k,tt])=>`<button class="${k==bm?'on':''}" data-bm="${k}">${tt}</button>`).join('')}</div>
+       <input id="bv" inputmode="decimal" placeholder="Cuánto en Bs" value="${esc(bv)}"></div>
+     <div id="est"></div>
+     ${!tasa?'<div class="aviso r">No hay tasa del dólar. Fíjala en Más.</div>':''}`:`
      <div class="metodos">${MET.map(([k,t])=>`<button class="${k==met?'on':''}" data-k="${k}">${t}</button>`).join('')}</div>
      <div class="total">${en(t,mo)}<small>${mo=='VES'?usd(t)+' · tasa '+TASA_NOM[MON()]+' '+num(tasa,'L'):(tasaDe(mo)?'En bolívares: '+bs(t*tasaDe(mo))+' · tasa '+(mo==MON()&&S.me.negocio.tasa_manual?'tuya':TASA_NOM[mo])+' '+num(tasaDe(mo),'L'):'')}</small></div>
-     ${mo=='VES'&&!tasa?'<div class="aviso r">No hay tasa del dólar. Fíjala en Más.</div>':''}
+     ${mo=='VES'&&!tasa?'<div class="aviso r">No hay tasa del dólar. Fíjala en Más.</div>':''}`}
      <button class="btn v full" style="margin-top:14px;font-size:17px;padding:16px" id="ok">✓ Cobrado</button>
      <button class="btn full" style="margin-top:8px" id="vac">Vaciar</button>`;
     m.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const id=b.dataset.m,p=S.inv.find(x=>x.id==id);S.carro[id]-=p.unidad=='u'?1:S.carro[id];if(S.carro[id]<=0)delete S.carro[id];if(!Object.keys(S.carro).length){m.remove();vVender()}else pint()});
     m.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.carro[b.dataset.p]+=1;pint()});
     m.querySelectorAll('.metodos button').forEach(b=>b.onclick=()=>{met=b.dataset.k;localStorage.setItem('nw_met',met);pint()});
     m.querySelector('#vac').onclick=()=>{S.carro={};m.remove();vVender()};
+    m.querySelectorAll('[data-mx]').forEach(b=>b.onclick=()=>{mix=b.dataset.mx=='1';localStorage.setItem('nw_mix',mix?'1':'0');pint()});
+    if(mix){m.querySelectorAll('[data-dm]').forEach(b=>b.onclick=()=>{dm=b.dataset.dm;pint()});
+      m.querySelectorAll('[data-bm]').forEach(b=>b.onclick=()=>{bm=b.dataset.bm;pint()});
+      m.querySelector('#dv').oninput=e=>{dv=e.target.value;updMix()};
+      m.querySelector('#bv').oninput=e=>{bv=e.target.value;bvMano=e.target.value.trim()!='';updMix()};
+      updMix()}
     m.querySelector('#ok').onclick=async e=>{e.target.disabled=true;const mo=MET.find(x=>x[0]==met)[2];
+      if(mix){const c=cuentaMix(),pg=[];if(c.d)pg.push({metodo:dm,monto:c.d});if(c.b)pg.push({metodo:bm,monto:c.b});
+        try{const r=await rpc('vender_mixto',{...T(),p_id:crypto.randomUUID(),p_items:Object.entries(S.carro).map(([producto_id,cantidad])=>({producto_id,cantidad})),p_pagos:pg});
+          S.carro={};m.remove();toast('Venta guardada: '+usd(r.total)+(r.vuelto>0.009?' · vuelto '+usd(r.vuelto):''));S.inv=null;vVender()}catch(er){toast(er.message);e.target.disabled=false}
+        return}
       try{const r=await rpc('vender',{...T(),p_id:crypto.randomUUID(),p_items:Object.entries(S.carro).map(([producto_id,cantidad])=>({producto_id,cantidad})),p_metodo:met,p_moneda:mo,p_tasa:tasa});
         S.carro={};m.remove();toast('Venta guardada: '+(r.moneda=='VES'?bs(r.monto):r.moneda=='EUR'?eur(r.monto):r.moneda=='USDT'?usdt(r.monto):usd(r.total)));S.inv=null;vVender()}catch(er){toast(er.message);e.target.disabled=false}}};
   const m=modal('');pint();
@@ -416,8 +446,10 @@ function cobrar(){
 async function vMas(){
   const n=S.me.negocio,eq=['dueno','gerente'].includes(S.me.yo.rol)?await rpc('equipo',T()):null;
   const vh=await rpc('ventas_hoy',T());const ofl=jefe()?await cargarOfertas(true):[];
-  const porMet={},porQuien={};for(const v of vh){const k=v.pago?v.pago.metodo:v.metodo;const pm=porMet[k]||(porMet[k]={n:0,monto:0,moneda:v.pago?v.pago.moneda:'USD'});pm.n++;pm.monto+=+(v.pago?v.pago.monto:v.total)||0;
+  const porMet={},porQuien={};let enDiv=0,enBs=0;for(const v of vh){const ls=v.pagos&&v.pagos.length?v.pagos:[v.pago||{metodo:v.metodo,moneda:'USD',monto:v.total}];
+    for(const l of ls){const pm=porMet[l.metodo]||(porMet[l.metodo]={n:0,monto:0,moneda:l.moneda});pm.n++;pm.monto+=+l.monto||0;if(l.moneda=='VES')enBs+=+l.monto||0;else enDiv+=+l.monto||0}
     porQuien[v.quien]=(porQuien[v.quien]||0)+(+v.total||0)}
+  const metDe=v=>v.pagos&&v.pagos.length>1?'Mixto: '+v.pagos.map(l=>(MET.find(x=>x[0]==l.metodo)||['','?'])[1]).join(' + '):(MET.find(x=>x[0]==(v.pago?v.pago.metodo:v.metodo))||['','?'])[1];
   const fmtMon=(m,x)=>m=='VES'?bs(x):m=='EUR'?eur(x):m=='USDT'?usdt(x):dolar(x);
   marco(`
    ${dueno()?`<h2>🎨 Personalizar</h2><div class="kpi"><button class="btn p full" id="pers">Cambiar nombre, logo, colores y estilo</button></div>`:''}
@@ -429,9 +461,12 @@ async function vMas(){
    ${eq?`<h2>👥 Equipo (${eq.usuarios.filter(u=>u.activo).length} de ${eq.max_usuarios})</h2><div class="kpi">${eq.usuarios.filter(u=>u.activo).map(u=>`<div class="lin"><div class="t">${esc(u.nombre)}<small>${ROL[u.rol]}</small></div>${dueno()&&u.rol!='dueno'?`<button class="btn s" data-qu="${u.id}">Quitar</button>`:''}</div>`).join('')}
      <button class="btn p full" style="margin-top:10px" id="ae">＋ Agregar persona</button></div>`:''}
    ${vh.length?`<h2>📊 Cierre de hoy</h2><div class="kpi"><div class="lin"><div class="t"><b style="display:inline;font-size:inherit">Total vendido</b></div><b>${usd(vh.reduce((a,v)=>a+(+v.total||0),0))}</b></div>
+     <div class="lin"><div class="t">💵 Entró en divisas<small>efectivo, Binance, Zelle, euros</small></div><b style="font-size:17px;color:var(--ver)">${usd(enDiv)}</b></div>
+     <div class="lin"><div class="t">🏦 Entró en bolívares<small>pago móvil, punto, efectivo Bs</small></div><b style="font-size:17px;color:var(--ver)">${bs(enBs)}</b></div>
+     <div style="color:var(--mut);font-size:12.5px;margin:8px 0 2px">Detalle por forma de pago</div>
      ${Object.entries(porMet).map(([k,x])=>`<div class="lin"><div class="t">${(MET.find(m=>m[0]==k)||['','?'])[1]}<small>${x.n} venta${x.n>1?'s':''}</small></div><b style="font-size:16px">${fmtMon(x.moneda,x.monto)}</b></div>`).join('')}
      ${Object.keys(porQuien).length>1?Object.entries(porQuien).map(([q,t])=>`<div class="lin"><div class="t">👤 ${esc(q)}</div><b style="font-size:16px">${usd(t)}</b></div>`).join(''):''}</div>`:''}
-   <h2>🧾 Ventas de hoy (${vh.length})</h2><div class="kpi">${vh.slice(0,40).map(v=>`<div class="lin"><div class="t">${v.items.map(i=>esc(i.nombre)+' ×'+num(i.cantidad,i.unidad)).join(', ')}<small>${v.hora} · ${esc(v.quien)} · ${(MET.find(x=>x[0]==(v.pago?v.pago.metodo:v.metodo))||['','?'])[1]}</small></div><b>${usd(v.total)}</b>${v.anulable?`<button class="btn s" data-an="${v.id}" title="Anular">✕</button>`:''}</div>`).join('')||'<div class="vacio">Todavía no hay ventas hoy</div>'}</div>
+   <h2>🧾 Ventas de hoy (${vh.length})</h2><div class="kpi">${vh.slice(0,40).map(v=>`<div class="lin"><div class="t">${v.items.map(i=>esc(i.nombre)+' ×'+num(i.cantidad,i.unidad)).join(', ')}<small>${v.hora} · ${esc(v.quien)} · ${esc(metDe(v))}</small></div><b>${usd(v.total)}</b>${v.anulable?`<button class="btn s" data-an="${v.id}" title="Anular">✕</button>`:''}</div>`).join('')||'<div class="vacio">Todavía no hay ventas hoy</div>'}</div>
    ${dueno()?`<h2>💱 Moneda de tus precios</h2><div class="kpi"><div style="color:var(--mut);font-size:13.5px">Tus precios están en esta moneda y la calculadora cobra en ella. Los bolívares se calculan con su tasa.</div>
      <div class="metodos" id="mons" style="margin-top:8px">${['USD','EUR','USDT'].map(k=>`<button class="${MON()==k?'on':''}" data-mon="${k}">${{USD:'Dólares $',EUR:'Euros €',USDT:'USDT'}[k]}</button>`).join('')}</div></div>`:''}
    ${eq?`<h2>💵 Tasa del día</h2><div class="kpi"><div style="color:var(--mut);font-size:13.5px">Ahora usa la tasa ${TASA_NOM[MON()]}${MON()=='USDT'?' (la más alta de compra)':''}, sola. Si quieres usar otra, escríbela aquí (0 = volver a la automática).</div>
