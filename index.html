@@ -2,11 +2,16 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://ahzooldtpwovzsktfiax.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://ahzooldtpwovzsktfiax.supabase.co; object-src 'none'; manifest-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
-<title>nerwire Ventas</title>
+<title>Administra tu negocio</title>
+<meta name="description" content="nerwire">
+<meta property="og:title" content="Administra tu negocio">
+<meta property="og:description" content="nerwire">
+<meta property="og:site_name" content="nerwire">
+<meta name="apple-mobile-web-app-title" content="Mi negocio">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icono.svg">
 <link rel="apple-touch-icon" href="icono-192.png">
@@ -87,7 +92,7 @@ input:focus,select:focus{border-color:var(--c)}
 <div id="app"></div>
 <script>
 const URL_SB='https://ahzooldtpwovzsktfiax.supabase.co', KEY='sb_publishable_JuYc_4i3LolIAF8vUcXfMQ_sn7y_XHN';
-const MARCA='nerwire Ventas';
+const MARCA='nerwire';
 const ROL={dueno:'Dueño',gerente:'Gerente',encargado:'Encargado',cajero:'Cajero',almacen:'Almacén',chef:'Chef',cocinero:'Cocinero',mesonero:'Mesonero',barra:'Barra'};
 const UNI={u:'unidades',L:'litros',kg:'kilos',m:'metros',g:'gramos',ml:'ml',h:'horas'};
 const MET=[['efectivo_usd','Efectivo $','USD'],['efectivo_bs','Efectivo Bs','VES'],['pago_movil','Pago Móvil','VES'],['punto','Punto','VES'],['zelle','Zelle','USD'],['usdt','USDT','USDT'],['efectivo_eur','Euros €','EUR'],['otro','Otro','USD']];
@@ -132,6 +137,11 @@ function suspendida(msg){color('#dc2626');app.innerHTML=`<div class="centro"><di
  <button class="btn full" style="margin-top:22px;max-width:320px" onclick="location.reload()">Ya pagué: volver a intentar</button></div>`}
 
 // ---------- Crear el negocio con la invitación ----------
+function nombreEnTelefono(nom,col){try{const base=location.origin+location.pathname.replace(/[^/]*$/,'');
+  const m={name:nom,short_name:nom.slice(0,24),start_url:base,scope:base,display:'standalone',background_color:'#f6f5f9',theme_color:col||'#7c3aed',
+    icons:[{src:base+'icono-192.png',sizes:'192x192',type:'image/png'},{src:base+'icono-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}]};
+  document.querySelector('link[rel=manifest]').href='data:application/manifest+json,'+encodeURIComponent(JSON.stringify(m));
+  document.querySelector('meta[name=apple-mobile-web-app-title]').content=nom}catch(e){}}
 async function flujoInvitacion(tok){
   color('#7c3aed');
   const v=await rpc('inv_ver',{p_token:tok}).catch(e=>({ok:false,mensaje:e.message}));
@@ -170,7 +180,7 @@ async function pantallaEntrar(err){
   const n=await rpc('negocio_publico',{p_codigo:S.codigo}).catch(()=>null);
   if(!n){localStorage.removeItem('nw_cod');S.codigo=null;toast('No existe ese negocio');return pantallaEntrar()}
   if(n.estado=='suspendido')return suspendida('Servicio suspendido: '+(n.motivo||'falta de pago')+'. Comuníquese con el proveedor de la app.');
-  color(n.color);let quien=localStorage.getItem('nw_usr')||'',pin='';
+  color(n.color);document.title=n.nombre;nombreEnTelefono(n.nombre,n.color);let quien=localStorage.getItem('nw_usr')||'',pin='';
   const pintar=()=>{app.innerHTML=`<div class="centro"><div class="logo-g">${logoHtml(n)}</div><h2 style="font-size:21px">${esc(n.nombre)}</h2>
     ${err?`<div class="aviso r">${esc(err)}</div>`:''}<p style="color:var(--mut);margin-top:6px">¿Quién eres?</p>
     <div class="usrs">${(n.usuarios||[]).map(u=>`<button class="${u==quien?'on':''}" data-u="${esc(u)}">${esc(u)}</button>`).join('')}</div>
@@ -213,7 +223,7 @@ async function arrancar(){
   {const q=new URLSearchParams(location.search),iv=q.get('i')||q.get('inv');if(iv)return flujoInvitacion(iv)}
   if(!S.token)return pantallaEntrar();
   try{S.me=await rpc('mi_negocio',T())}catch(e){return}
-  color(S.me.negocio.color);document.title=S.me.negocio.nombre;ir(S.vista||'inicio');
+  color(S.me.negocio.color);document.title=S.me.negocio.nombre;nombreEnTelefono(S.me.negocio.nombre,S.me.negocio.color);ir(S.vista||'inicio');
 }
 
 // ---------- Inicio ----------
@@ -413,7 +423,7 @@ async function descargarApp(){
 }
 function pintarInst(){
   let b=document.getElementById('inst');
-  const ver=!yaInstalada()&&!document.querySelector('nav');
+  const ver=!yaInstalada()&&!document.querySelector('nav')&&!new URLSearchParams(location.search).get('i')&&!new URLSearchParams(location.search).get('inv');
   if(!ver){if(b)b.remove();return}
   if(!b){b=document.createElement('button');b.id='inst';b.innerHTML='📲 Descargar la app';b.onclick=descargarApp;document.body.appendChild(b)}
 }
