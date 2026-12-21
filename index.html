@@ -2,6 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://ahzooldtpwovzsktfiax.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>Mi negocio</title>
@@ -105,6 +107,7 @@ function toast(t){const e=document.createElement('div');e.className='toast';e.te
 async function rpc(fn,args={}){
   const r=await fetch(URL_SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});
   const j=await r.json().catch(()=>null);
+  if(r.ok&&j&&typeof j==='object'&&!Array.isArray(j)&&typeof j.error==='string')throw new Error(j.error);
   if(!r.ok){const m=(j&&j.message)||'Error de conexión';if(m=='SESION'){sesionPerdida();throw new Error('Entra de nuevo')}throw new Error(m)}
   return j;
 }
@@ -141,8 +144,8 @@ async function flujoInvitacion(tok){
    <label>Logo (opcional)</label><label class="btn full" style="margin:0;color:var(--tx)">🖼️ Subir logo<input id="lg" type="file" accept="image/*" hidden></label>
    <label>Color de tu app</label><div class="colores">${COL.map((c,i)=>`<button style="background:${c}" class="${i?'':'on'}" data-c="${c}"></button>`).join('')}</div>
    <label>Tu nombre (eres el dueño)</label><input id="du" maxlength="40">
-   <label>Tu PIN de 4 números (no lo compartas)</label><input id="p1" type="password" inputmode="numeric" maxlength="6">
-   <label>Repite el PIN</label><input id="p2" type="password" inputmode="numeric" maxlength="6">
+   <label>Tu PIN de 4 números (no lo compartas)</label><input id="p1" type="password" inputmode="numeric" maxlength="4" minlength="4">
+   <label>Repite el PIN</label><input id="p2" type="password" inputmode="numeric" maxlength="4">
    <button class="btn p full" id="ok" style="margin-top:18px">Crear mi negocio</button></div><div class="pie">Hecho con ${MARCA}</div></div>`;
   $('#nom').oninput=e=>{$('#cc').value=e.target.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'').slice(0,24);if(!logo)$('#lv').textContent=ini(e.target.value)||'✨'};
   app.querySelectorAll('.colores button').forEach(b=>b.onclick=()=>{app.querySelectorAll('.colores button').forEach(x=>x.classList.remove('on'));b.classList.add('on');col=b.dataset.c;color(col)});
@@ -194,7 +197,16 @@ function marco(html,sub){
 }
 async function ir(v){S.vista=v;window.scrollTo(0,0);try{
   if(v=='inicio')await vInicio();else if(v=='vender')await vVender();else if(v=='inventario')await vInventario();else await vMas()}catch(e){toast(e.message)}}
-async function cargarInv(forzar){if(!S.inv||forzar)S.inv=await rpc('inventario',T());return S.inv}
+async function cargarInv(forzar){if(!S.inv||forzar){const l=await rpc('inventario',T());await ponerFotos(l);S.inv=l}return S.inv}
+// Fotos: se bajan una sola vez y quedan guardadas en el teléfono (solo se vuelven a bajar si cambian)
+async function ponerFotos(l){
+  let c=null;try{c=await caches.open('nwfotos')}catch(e){}
+  const falta=[];
+  for(const p of l){if(!p.fv)continue;const r=c&&await c.match('/f/'+p.id+'/'+p.fv);if(r)p.foto=await r.text();else falta.push(p)}
+  for(let i=0;i<falta.length;i+=40){const lote=falta.slice(i,i+40);
+    try{const fs=await rpc('fotos',{...T(),p_ids:lote.map(p=>p.id)});
+      for(const f of fs){const p=lote.find(x=>x.id==f.id);if(!p)continue;p.foto=f.foto;if(c)c.put('/f/'+p.id+'/'+f.fv,new Response(f.foto)).catch(()=>{})}}catch(e){}}
+}
 async function arrancar(){
   if(new URLSearchParams(location.search).get('inv'))return flujoInvitacion(new URLSearchParams(location.search).get('inv'));
   if(!S.token)return pantallaEntrar();
@@ -229,7 +241,7 @@ async function vInicio(){
 function filaProd(p){const b=p.stock!=null&&+p.stock<=+p.alerta;
   return `<button class="prod" data-id="${p.id}"><div class="ft">${p.foto?`<img src="${esc(p.foto)}" loading="lazy">`:esc(ini(p.nombre))}</div>
    <div style="min-width:0"><div class="n">${esc(p.nombre)}${p.revisado?'':' <span style="color:var(--ama);font-size:12px">· por revisar</span>'}${p.pedir_borrar?' <span style="color:var(--rojo);font-size:12px">· piden borrar</span>':''}</div><div class="d">${usd(p.precio)}${p.unidad!='u'?' / '+esc(p.unidad):''}${p.barras?' · '+esc(p.barras):''}</div></div>
-   <div class="stock ${b?'bajo':'ok'}">${p.stock==null?'—':num(p.stock,p.unidad)}<small>${p.stock==null?'sin control':UNI[p.unidad]||p.unidad}</small></div></button>`}
+   <div class="stock ${b?'bajo':'ok'}">${p.stock==null?'—':num(p.stock,p.unidad)}<small>${p.stock==null?'sin control':esc(UNI[p.unidad]||p.unidad)}</small></div></button>`}
 
 // ---------- Inventario ----------
 async function vInventario(){
@@ -266,7 +278,7 @@ function verProd(id){
 }
 function cantidad(p,tipo){
   const m=modal(`<h3>${tipo=='entrada'?'🚚 Llegó mercancía':'🔢 Contar'}</h3><p style="color:var(--mut)">${esc(p.nombre)} · ahora hay ${num(p.stock,p.unidad)} ${UNI[p.unidad]||''}</p>
-   <label>${tipo=='entrada'?'¿Cuántos llegaron?':'¿Cuántos hay de verdad?'} (${UNI[p.unidad]||p.unidad})</label><input id="c" type="number" inputmode="decimal" step="any" autofocus>
+   <label>${tipo=='entrada'?'¿Cuántos llegaron?':'¿Cuántos hay de verdad?'} (${esc(UNI[p.unidad]||p.unidad)})</label><input id="c" type="number" inputmode="decimal" step="any" autofocus>
    <label>Nota (opcional)</label><input id="no" placeholder="${tipo=='entrada'?'Proveedor, factura…':'Motivo'}">
    <button class="btn p full" style="margin-top:14px" id="ok">Guardar</button>`);
   setTimeout(()=>m.querySelector('#c').focus(),100);
@@ -369,7 +381,7 @@ function agregarPersona(){
   const roles=dueno()?['cajero','almacen','encargado','gerente','chef','cocinero','mesonero','barra']:['cajero','almacen','encargado','chef','cocinero','mesonero','barra'];
   const m=modal(`<h3>Agregar persona</h3><label>Nombre</label><input id="no" maxlength="40">
    <label>Cargo</label><select id="ro">${roles.map(r=>`<option value="${r}">${ROL[r]}</option>`).join('')}</select>
-   <label>PIN de 4 números (díselo en persona)</label><input id="pi" inputmode="numeric" maxlength="6">
+   <label>PIN de 4 números (díselo en persona)</label><input id="pi" inputmode="numeric" maxlength="4">
    <p style="color:var(--mut);font-size:13px;margin-top:8px">Cuando entre desde su teléfono, te llegará para aprobarlo aquí en «Teléfonos».</p>
    <button class="btn p full" style="margin-top:12px" id="ok">Agregar</button>`);
   m.querySelector('#ok').onclick=async()=>{try{await rpc('agregar_empleado',{...T(),p_nombre:m.querySelector('#no').value,p_rol:m.querySelector('#ro').value,p_pin:m.querySelector('#pi').value});m.remove();toast('Agregado');vMas()}catch(e){toast(e.message)}};
