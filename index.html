@@ -359,12 +359,13 @@ function pintarCarro(){document.querySelector('.carro')?.remove();const n=Object
   const b=document.createElement('button');b.className='carro';b.innerHTML=`<span>🛒 ${n} producto${n>1?'s':''}</span><span>${usd(totalCarro())} · Cobrar →</span>`;b.onclick=cobrar;document.body.appendChild(b)}
 function cobrar(){
   const tasa=S.me.tasa||0,te=S.me.tasa_eur||0,tu=S.me.tasa_usdt||0;const md={USD:'efectivo_usd',EUR:'efectivo_eur',USDT:'usdt'}[MON()];let met=localStorage.getItem('nw_met')||md;if(!MET.find(x=>x[0]==met))met=md;
+  const tasaDe=mo=>mo=='VES'||mo==MON()?tasa:mo=='EUR'?te:mo=='USDT'?tu:(S.me.tasa_bcv||0);
   const en=(t,mo)=>mo=='VES'?bs(t*tasa):mo=='EUR'?eur(t):mo=='USDT'?usdt(t):dolar(t);
   const pint=()=>{const t=totalCarro(),mo=MET.find(x=>x[0]==met)[2];
     m.querySelector('.hoja').innerHTML=`<h3>Cobrar</h3>${Object.entries(S.carro).map(([id,c])=>{const p=S.inv.find(x=>x.id==id);return `<div class="lin"><div class="t">${esc(p.nombre)}<small>${usd(p.precio)} × ${num(c,p.unidad)}</small></div>
       <button class="mas" data-m="${id}">−</button><b style="min-width:62px;text-align:right">${usd(p.precio*c)}</b><button class="mas" data-p="${id}">+</button></div>`}).join('')}
      <div class="metodos">${MET.map(([k,t])=>`<button class="${k==met?'on':''}" data-k="${k}">${t}</button>`).join('')}</div>
-     <div class="total">${en(t,mo)}<small>${mo=='VES'?usd(t):'En bolívares: '+en(t,'VES')}</small></div>
+     <div class="total">${en(t,mo)}<small>${mo=='VES'?usd(t)+' · tasa '+TASA_NOM[MON()]+' '+num(tasa,'L'):(tasaDe(mo)?'En bolívares: '+bs(t*tasaDe(mo))+' · tasa '+(mo==MON()&&S.me.negocio.tasa_manual?'tuya':TASA_NOM[mo])+' '+num(tasaDe(mo),'L'):'')}</small></div>
      ${mo=='VES'&&!tasa?'<div class="aviso r">No hay tasa del dólar. Fíjala en Más.</div>':''}
      <button class="btn v full" style="margin-top:14px;font-size:17px;padding:16px" id="ok">✓ Cobrado</button>
      <button class="btn full" style="margin-top:8px" id="vac">Vaciar</button>`;
