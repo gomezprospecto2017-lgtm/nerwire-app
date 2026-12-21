@@ -87,6 +87,23 @@ input:focus,select:focus{border-color:var(--c)}
 .vacio{color:var(--mut);text-align:center;padding:28px}
 #inst{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));z-index:15;border:0;border-radius:99px;padding:12px 20px;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.25);background:var(--c);color:#fff;white-space:nowrap}
 .btn-inst{display:flex;width:100%;margin-top:10px}
+body.oscuro{--bg:#0f0e14;--card:#1b1924;--tx:#f2f0f7;--mut:#9b96ab;--line:#2c2938}
+body.oscuro nav,body.oscuro .hoja,body.oscuro input,body.oscuro select,body.oscuro textarea,body.oscuro .metodos button,body.oscuro .tile,body.oscuro .prod{background:var(--card);color:var(--tx)}
+body.oscuro .tile .ctl{background:#26232f}body.oscuro .metodos button.on{background:#26232f}
+.tiles.chica{grid-template-columns:repeat(auto-fill,minmax(82px,1fr))}.tiles.chica .ft{height:54px}.tiles.chica b{font-size:12px;height:29px}
+.tiles.chica .ctl i{min-width:24px;height:30px;font-size:15px}.tiles.chica .ctl i[data-a=menos],.tiles.chica .ctl i[data-a=mas]{font-size:17px}
+.tile .tag{color:#fff}
+body.oscuro .btn{background:#2a2736;color:var(--tx)}body.oscuro .btn.p{background:var(--c);color:#fff}body.oscuro .btn.r{background:var(--rojo);color:#fff}body.oscuro .btn.v{background:var(--ver);color:#fff}
+body.oscuro .ft{background:color-mix(in srgb,var(--c) 22%,#1b1924)}body.oscuro .aviso.m{background:color-mix(in srgb,var(--c) 22%,#1b1924)}
+body.oscuro .paleta button[data-c="#17151f"]{box-shadow:0 0 0 1px #555}
+.tiles.lista{grid-template-columns:1fr}.tiles.lista .tile{display:grid;grid-template-columns:56px 1fr auto;gap:4px 10px;align-items:center}
+.tiles.lista .ft{height:56px;margin:0;grid-row:span 2}.tiles.lista b{height:auto}.tiles.lista .ctl{grid-column:2/4;margin:0}
+.cats{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}.cats button{flex:none;border:1.5px solid var(--line);background:var(--card);color:var(--tx);border-radius:99px;padding:7px 14px;font-weight:700;cursor:pointer}
+.cats button.on{background:var(--c);border-color:var(--c);color:#fff}
+.ofs{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}.of{flex:none;min-width:220px;max-width:280px;border-radius:16px;padding:12px 14px;color:#fff;background:linear-gradient(135deg,var(--c),#111)}
+.of b{display:block;font-size:15px}.of small{opacity:.9;font-size:12.5px}
+.tag{position:absolute;top:4px;left:4px;background:#e11d48;color:#fff;border-radius:8px;font-size:11px;font-weight:800;padding:2px 6px}
+.paleta{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.paleta button{width:38px;height:38px;border-radius:12px;border:3px solid transparent;cursor:pointer}.paleta button.on{border-color:var(--tx)}
 </style>
 </head>
 <body>
@@ -124,6 +141,14 @@ async function rpc(fn,args={}){
 }
 const T=()=>({p_token:S.token});
 function color(c){document.documentElement.style.setProperty('--c',c||'#7c3aed');document.querySelector('meta[name=theme-color]').content=c||'#7c3aed'}
+function aplicarTema(n){document.body.classList.toggle('oscuro',(n&&n.tema)=='oscuro')}
+const PALETA=['#7c3aed','#dc2626','#ea580c','#d97706','#16a34a','#0891b2','#2563eb','#db2777','#17151f'];
+// Ofertas: el mismo cálculo que hace el servidor al vender
+function descLinea(p,c){let d=0;for(const o of (S.of||[])){if(!o.activa||o.tipo=='anuncio'||(o.producto_id&&o.producto_id!=p.id))continue;
+  const x=o.tipo=='porcentaje'?Math.round(p.precio*c*o.valor)/100:(o.tipo=='lleva_paga'&&o.lleva>o.paga?Math.round(Math.floor(c/o.lleva)*(o.lleva-o.paga)*p.precio*100)/100:0);if(x>d)d=x}
+  return Math.min(d,Math.round(p.precio*c*100)/100)}
+function etiquetaOferta(p){const o=(S.of||[]).find(o=>o.activa&&o.tipo!='anuncio'&&(!o.producto_id||o.producto_id==p.id));return o?(o.tipo=='porcentaje'?'−'+num(o.valor)+'%':o.lleva+'x'+o.paga):''}
+async function cargarOfertas(f){if(!S.of||f){try{S.of=await rpc('ofertas_lista',T())}catch(e){S.of=[]}}return S.of}
 function logoHtml(n,cls){return n.logo?`<img src="${esc(n.logo)}" alt="">`:esc(ini(n.nombre))}
 async function sesionPerdida(){S.token=null;localStorage.removeItem('nw_tok');
   if(S.codigo){try{const n=await rpc('estado_servicio',{p_codigo:S.codigo});if(n&&n.estado=='suspendido')return suspendida(n.mensaje)}catch(e){}}
@@ -184,7 +209,7 @@ async function pantallaEntrar(err){
   const n=await rpc('negocio_publico',{p_codigo:S.codigo}).catch(()=>null);
   if(!n){localStorage.removeItem('nw_cod');S.codigo=null;toast('No existe ese negocio');return pantallaEntrar()}
   if(n.estado=='suspendido')return suspendida('Servicio suspendido: '+(n.motivo||'falta de pago')+'. Comuníquese con el proveedor de la app.');
-  color(n.color);document.title=n.nombre;nombreEnTelefono(n.nombre,n.color);let quien=localStorage.getItem('nw_usr')||'',pin='';
+  color(n.color);aplicarTema(n);document.title=n.nombre;nombreEnTelefono(n.nombre,n.color);let quien=localStorage.getItem('nw_usr')||'',pin='';
   const pintar=()=>{app.innerHTML=`<div class="centro"><div class="logo-g">${logoHtml(n)}</div><h2 style="font-size:21px">${esc(n.nombre)}</h2>
     ${err?`<div class="aviso r">${esc(err)}</div>`:''}<p style="color:var(--mut);margin-top:6px">¿Quién eres?</p>
     <div class="usrs">${(n.usuarios||[]).map(u=>`<button class="${u==quien?'on':''}" data-u="${esc(u)}">${esc(u)}</button>`).join('')}</div>
@@ -227,7 +252,7 @@ async function arrancar(){
   {const q=new URLSearchParams(location.search),iv=q.get('i')||q.get('inv');if(iv)return flujoInvitacion(iv)}
   if(!S.token)return pantallaEntrar();
   try{S.me=await rpc('mi_negocio',T())}catch(e){return}
-  color(S.me.negocio.color);document.title=S.me.negocio.nombre;nombreEnTelefono(S.me.negocio.nombre,S.me.negocio.color);ir(S.vista||'inicio');
+  color(S.me.negocio.color);aplicarTema(S.me.negocio);document.title=S.me.negocio.nombre;nombreEnTelefono(S.me.negocio.nombre,S.me.negocio.color);ir(S.vista||'inicio');
 }
 
 // ---------- Inicio ----------
@@ -315,6 +340,7 @@ function formProd(p){
     <div style="display:flex;flex-direction:column;gap:6px;flex:1"><label class="btn" style="margin:0;color:var(--tx)">📷 Tomar foto<input id="fo" type="file" accept="image/*" capture="environment" hidden></label>
     <label class="btn" style="margin:0;color:var(--tx)">🖼️ Elegir de la galería<input id="fo2" type="file" accept="image/*" hidden></label></div></div>
    ${nuevo||jefe()?`<label>Nombre</label><input id="no" value="${esc(p.nombre||'')}" maxlength="80">
+   <label>Categoría (opcional)</label><input id="ca" list="lcats" maxlength="40" value="${esc(p.cat||'')}" placeholder="Ej.: Bebidas"><datalist id="lcats">${[...new Set((S.inv||[]).map(x=>x.cat).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
    <div class="grid2"><div><label>Precio de venta ${SIMB[MON()]}</label><input id="pr" type="number" step="0.01" inputmode="decimal" value="${p.precio??''}"></div>
    <div><label>Costo ${SIMB[MON()]} ${jefe()?'':'(lo ve el dueño)'}</label><input id="co" type="number" step="0.01" inputmode="decimal" value="${p.costo??''}"></div></div>
    ${nuevo?`<div class="grid2"><div><label>Se vende por</label><select id="un">${Object.entries({u:'Unidad',L:'Litro',kg:'Kilo',m:'Metro'}).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
@@ -326,7 +352,7 @@ function formProd(p){
   const g=s=>m.querySelector(s);
   g('#fo').onchange=g('#fo2').onchange=async e=>{if(!e.target.files[0])return;try{foto=await achicar(e.target.files[0]);g('#fv').innerHTML=`<img src="${foto}">`}catch(x){toast('No se pudo leer esa foto')}};
   g('#ok').onclick=async()=>{const d={};if(foto)d.foto=foto;
-    if(g('#no')){d.nombre=g('#no').value;if(g('#pr').value!=='')d.precio=+g('#pr').value;if(g('#co').value!=='')d.costo=+g('#co').value;d.alerta=+g('#al').value||0;d.barras=g('#ba').value.trim()}
+    if(g('#no')){d.nombre=g('#no').value;if(g('#pr').value!=='')d.precio=+g('#pr').value;if(g('#co').value!=='')d.costo=+g('#co').value;d.alerta=+g('#al').value||0;d.barras=g('#ba').value.trim();d.categoria=g('#ca').value.trim()}
     else d.nombre=p.nombre;
     if(nuevo){d.unidad=g('#un').value;d.stock=+g('#st').value||0;if(d.precio==null)return toast('Pon el precio de venta')}
     try{g('#ok').disabled=true;await rpc('guardar_producto',{...T(),p_id:nuevo?null:p.id,p_datos:d});m.remove();toast('Guardado');S.inv=null;ir(S.vista)}catch(e){toast(e.message);g('#ok').disabled=false}};
@@ -334,12 +360,17 @@ function formProd(p){
 
 // ---------- Vender ----------
 async function vVender(){
-  const inv=await cargarInv();const q=S.q.toLowerCase();
-  const l=inv.filter(p=>p.precio>0&&(!q||p.nombre.toLowerCase().includes(q)||(p.barras||'')==q));
+  const inv=await cargarInv();await cargarOfertas();const q=S.q.toLowerCase();
+  const cats=[...new Set(inv.filter(p=>p.precio>0).map(p=>p.cat).filter(Boolean))].sort();if(S.cat&&!cats.includes(S.cat))S.cat='';
+  const l=inv.filter(p=>p.precio>0&&(!q||p.nombre.toLowerCase().includes(q)||(p.barras||'')==q)&&(q||!S.cat||p.cat==S.cat));
+  const ofs=(S.of||[]).filter(o=>o.activa);
   marco(`<div class="buscar"><input id="q" placeholder="🔍 Buscar o escribir código de barras" value="${esc(S.q)}"></div>
-   <div class="tiles">${l.map(p=>`<div class="tile" role="button" data-id="${p.id}">${S.carro[p.id]?`<span class="q">${num(S.carro[p.id],p.unidad)}</span>`:''}<div class="ft">${p.foto?`<img src="${esc(p.foto)}" loading="lazy">`:esc(ini(p.nombre))}</div><b>${esc(p.nombre)}</b><span>${usd(p.precio)}</span>${p.stock!=null&&+p.stock<=0?'<div style="color:var(--rojo);font-size:11px;font-weight:700">AGOTADO</div>':''}${S.carro[p.id]?`<div class="ctl"><i data-a="menos">−</i><i data-a="cant">${num(S.carro[p.id],p.unidad)}</i><i data-a="mas">+</i></div>`:''}</div>`).join('')||'<div class="vacio">Sin productos</div>'}</div>
+   ${ofs.length&&!q?`<div class="ofs">${ofs.map(o=>`<div class="of"><b>🔥 ${esc(o.titulo)}</b><small>${esc(o.detalle||(o.tipo=='porcentaje'?num(o.valor)+'% de descuento'+(o.producto?' en '+o.producto:' en todo'):o.tipo=='lleva_paga'?'Lleva '+o.lleva+', paga '+o.paga+(o.producto?' · '+o.producto:''):''))}</small></div>`).join('')}</div>`:''}
+   ${cats.length?`<div class="cats"><button class="${!S.cat?'on':''}" data-cat="">Todo</button>${cats.map(c=>`<button class="${S.cat==c?'on':''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>`:''}
+   <div class="tiles ${({chica:'chica',lista:'lista'})[S.me.negocio.vista]||''}">${l.map(p=>`<div class="tile" role="button" data-id="${p.id}">${etiquetaOferta(p)?`<span class="tag">${etiquetaOferta(p)}</span>`:''}${S.carro[p.id]?`<span class="q">${num(S.carro[p.id],p.unidad)}</span>`:''}<div class="ft">${p.foto?`<img src="${esc(p.foto)}" loading="lazy">`:esc(ini(p.nombre))}</div><b>${esc(p.nombre)}</b><span>${usd(p.precio)}</span>${p.stock!=null&&+p.stock<=0?'<div style="color:var(--rojo);font-size:11px;font-weight:700">AGOTADO</div>':''}${S.carro[p.id]?`<div class="ctl"><i data-a="menos">−</i><i data-a="cant">${num(S.carro[p.id],p.unidad)}</i><i data-a="mas">+</i></div>`:''}</div>`).join('')||'<div class="vacio">Sin productos</div>'}</div>
    <div style="height:70px"></div>`,'Vender');
   pintarCarro();
+  app.querySelectorAll('.cats button').forEach(b=>b.onclick=()=>{S.cat=b.dataset.cat;vVender()});
   const qi=$('#q');qi.oninput=()=>{S.q=qi.value;const exacto=inv.find(p=>p.barras&&p.barras==qi.value.trim());if(exacto){sumar(exacto);S.q='';}
     clearTimeout(S.tq);S.tq=setTimeout(async()=>{await vVender();const x=$('#q');x.focus()},exacto?0:250)};
   app.querySelectorAll('.tile .ctl i').forEach(i=>i.onclick=ev=>{ev.stopPropagation();const id=i.closest('.tile').dataset.id,p=S.inv.find(x=>x.id==id);let a=i.dataset.a;
@@ -354,7 +385,8 @@ async function vVender(){
     else S.carro[p.id]=(S.carro[p.id]||0)+1;vVender()});
 }
 function sumar(p){S.carro[p.id]=(S.carro[p.id]||0)+1;toast('+1 '+p.nombre)}
-function totalCarro(){return Object.entries(S.carro).reduce((s,[id,c])=>{const p=S.inv.find(x=>x.id==id);return s+(p?Math.round(p.precio*c*100)/100:0)},0)}
+function totalCarro(){return Object.entries(S.carro).reduce((s,[id,c])=>{const p=S.inv.find(x=>x.id==id);return s+(p?Math.round(p.precio*c*100)/100-descLinea(p,c):0)},0)}
+function ahorroCarro(){return Object.entries(S.carro).reduce((s,[id,c])=>{const p=S.inv.find(x=>x.id==id);return s+(p?descLinea(p,c):0)},0)}
 function pintarCarro(){document.querySelector('.carro')?.remove();const n=Object.keys(S.carro).length;if(!n)return;
   const b=document.createElement('button');b.className='carro';b.innerHTML=`<span>🛒 ${n} producto${n>1?'s':''}</span><span>${usd(totalCarro())} · Cobrar →</span>`;b.onclick=cobrar;document.body.appendChild(b)}
 function cobrar(){
@@ -363,7 +395,8 @@ function cobrar(){
   const en=(t,mo)=>mo=='VES'?bs(t*tasa):mo=='EUR'?eur(t):mo=='USDT'?usdt(t):dolar(t);
   const pint=()=>{const t=totalCarro(),mo=MET.find(x=>x[0]==met)[2];
     m.querySelector('.hoja').innerHTML=`<h3>Cobrar</h3>${Object.entries(S.carro).map(([id,c])=>{const p=S.inv.find(x=>x.id==id);return `<div class="lin"><div class="t">${esc(p.nombre)}<small>${usd(p.precio)} × ${num(c,p.unidad)}</small></div>
-      <button class="mas" data-m="${id}">−</button><b style="min-width:62px;text-align:right">${usd(p.precio*c)}</b><button class="mas" data-p="${id}">+</button></div>`}).join('')}
+      <button class="mas" data-m="${id}">−</button><b style="min-width:62px;text-align:right">${usd(p.precio*c-descLinea(p,c))}${descLinea(p,c)?`<small style="display:block;color:#e11d48;font-size:11px">oferta −${usd(descLinea(p,c))}</small>`:''}</b><button class="mas" data-p="${id}">+</button></div>`}).join('')}
+     ${ahorroCarro()?`<div class="aviso" style="background:#ffe4e6;color:#9f1239;margin-top:8px">🔥 Ofertas aplicadas: −${usd(ahorroCarro())}</div>`:''}
      <div class="metodos">${MET.map(([k,t])=>`<button class="${k==met?'on':''}" data-k="${k}">${t}</button>`).join('')}</div>
      <div class="total">${en(t,mo)}<small>${mo=='VES'?usd(t)+' · tasa '+TASA_NOM[MON()]+' '+num(tasa,'L'):(tasaDe(mo)?'En bolívares: '+bs(t*tasaDe(mo))+' · tasa '+(mo==MON()&&S.me.negocio.tasa_manual?'tuya':TASA_NOM[mo])+' '+num(tasaDe(mo),'L'):'')}</small></div>
      ${mo=='VES'&&!tasa?'<div class="aviso r">No hay tasa del dólar. Fíjala en Más.</div>':''}
@@ -382,13 +415,23 @@ function cobrar(){
 // ---------- Más ----------
 async function vMas(){
   const n=S.me.negocio,eq=['dueno','gerente'].includes(S.me.yo.rol)?await rpc('equipo',T()):null;
-  const vh=await rpc('ventas_hoy',T());
+  const vh=await rpc('ventas_hoy',T());const ofl=jefe()?await cargarOfertas(true):[];
+  const porMet={},porQuien={};for(const v of vh){const k=v.pago?v.pago.metodo:v.metodo;const pm=porMet[k]||(porMet[k]={n:0,monto:0,moneda:v.pago?v.pago.moneda:'USD'});pm.n++;pm.monto+=+(v.pago?v.pago.monto:v.total)||0;
+    porQuien[v.quien]=(porQuien[v.quien]||0)+(+v.total||0)}
+  const fmtMon=(m,x)=>m=='VES'?bs(x):m=='EUR'?eur(x):m=='USDT'?usdt(x):dolar(x);
   marco(`
+   ${dueno()?`<h2>🎨 Personalizar</h2><div class="kpi"><button class="btn p full" id="pers">Cambiar nombre, logo, colores y estilo</button></div>`:''}
+   ${jefe()?`<h2>🎁 Ofertas</h2><div class="kpi">${ofl.map(o=>`<div class="lin"><div class="t">${esc(o.titulo)}<small>${o.tipo=='porcentaje'?num(o.valor)+'% · '+(o.producto?esc(o.producto):'todo'):o.tipo=='lleva_paga'?'Lleva '+o.lleva+' paga '+o.paga+' · '+esc(o.producto||''):'Anuncio'} · ${o.activa?'<b style="color:var(--ver);display:inline;font-size:inherit">activa</b>':'pausada'}</small></div>
+     <button class="btn s" data-ofe="${o.id}">Editar</button><button class="btn s" data-oft="${o.id}">${o.activa?'Pausar':'Activar'}</button></div>`).join('')||'<div class="vacio">Sin ofertas</div>'}
+     <button class="btn p full" style="margin-top:10px" id="nof">＋ Nueva oferta</button></div>`:''}
    ${eq&&dueno()?`<h2>📱 Teléfonos (${eq.telefonos.filter(t=>t.estado=='aprobado').length} de ${eq.max_telefonos})</h2><div class="kpi">${eq.telefonos.map(t=>`<div class="lin"><div class="t">${esc(t.nombre||'Teléfono')}<small>de ${esc(t.de||'?')} · ${t.estado=='pendiente'?'<b style="color:var(--ama)">esperando aprobación</b>':'aprobado'}</small></div>
      ${t.estado=='pendiente'?`<button class="btn s v" data-ap="${t.id}">Aprobar</button><button class="btn s" data-re="${t.id}">No</button>`:`<button class="btn s" data-re="${t.id}">Quitar</button>`}</div>`).join('')||'<div class="vacio">Sin teléfonos</div>'}</div>`:''}
    ${eq?`<h2>👥 Equipo (${eq.usuarios.filter(u=>u.activo).length} de ${eq.max_usuarios})</h2><div class="kpi">${eq.usuarios.filter(u=>u.activo).map(u=>`<div class="lin"><div class="t">${esc(u.nombre)}<small>${ROL[u.rol]}</small></div>${dueno()&&u.rol!='dueno'?`<button class="btn s" data-qu="${u.id}">Quitar</button>`:''}</div>`).join('')}
      <button class="btn p full" style="margin-top:10px" id="ae">＋ Agregar persona</button></div>`:''}
-   <h2>🧾 Ventas de hoy (${vh.length})</h2><div class="kpi">${vh.slice(0,40).map(v=>`<div class="lin"><div class="t">${v.items.map(i=>esc(i.nombre)+' ×'+num(i.cantidad,i.unidad)).join(', ')}<small>${v.hora} · ${esc(v.quien)} · ${(MET.find(x=>x[0]==v.metodo)||['','?'])[1]}</small></div><b>${usd(v.total)}</b></div>`).join('')||'<div class="vacio">Todavía no hay ventas hoy</div>'}</div>
+   ${vh.length?`<h2>📊 Cierre de hoy</h2><div class="kpi"><div class="lin"><div class="t"><b style="display:inline;font-size:inherit">Total vendido</b></div><b>${usd(vh.reduce((a,v)=>a+(+v.total||0),0))}</b></div>
+     ${Object.entries(porMet).map(([k,x])=>`<div class="lin"><div class="t">${(MET.find(m=>m[0]==k)||['','?'])[1]}<small>${x.n} venta${x.n>1?'s':''}</small></div><b style="font-size:16px">${fmtMon(x.moneda,x.monto)}</b></div>`).join('')}
+     ${Object.keys(porQuien).length>1?Object.entries(porQuien).map(([q,t])=>`<div class="lin"><div class="t">👤 ${esc(q)}</div><b style="font-size:16px">${usd(t)}</b></div>`).join(''):''}</div>`:''}
+   <h2>🧾 Ventas de hoy (${vh.length})</h2><div class="kpi">${vh.slice(0,40).map(v=>`<div class="lin"><div class="t">${v.items.map(i=>esc(i.nombre)+' ×'+num(i.cantidad,i.unidad)).join(', ')}<small>${v.hora} · ${esc(v.quien)} · ${(MET.find(x=>x[0]==(v.pago?v.pago.metodo:v.metodo))||['','?'])[1]}</small></div><b>${usd(v.total)}</b>${v.anulable?`<button class="btn s" data-an="${v.id}" title="Anular">✕</button>`:''}</div>`).join('')||'<div class="vacio">Todavía no hay ventas hoy</div>'}</div>
    ${dueno()?`<h2>💱 Moneda de tus precios</h2><div class="kpi"><div style="color:var(--mut);font-size:13.5px">Tus precios están en esta moneda y la calculadora cobra en ella. Los bolívares se calculan con su tasa.</div>
      <div class="metodos" id="mons" style="margin-top:8px">${['USD','EUR','USDT'].map(k=>`<button class="${MON()==k?'on':''}" data-mon="${k}">${{USD:'Dólares $',EUR:'Euros €',USDT:'USDT'}[k]}</button>`).join('')}</div></div>`:''}
    ${eq?`<h2>💵 Tasa del día</h2><div class="kpi"><div style="color:var(--mut);font-size:13.5px">Ahora usa la tasa ${TASA_NOM[MON()]}${MON()=='USDT'?' (la más alta de compra)':''}, sola. Si quieres usar otra, escríbela aquí (0 = volver a la automática).</div>
@@ -402,12 +445,61 @@ async function vMas(){
   app.querySelectorAll('[data-re]').forEach(b=>b.onclick=async()=>{if(!confirm('¿Quitar este teléfono? Ya no podrá entrar.'))return;await rpc('decidir_telefono',{...T(),p_disp:b.dataset.re,p_aprobar:false});S.me=await rpc('mi_negocio',T());vMas()});
   app.querySelectorAll('[data-qu]').forEach(b=>b.onclick=async()=>{if(!confirm('¿Quitar a esta persona? Se cierra su sesión.'))return;await rpc('quitar_empleado',{...T(),p_usuario:b.dataset.qu});vMas()});
   if($('#ae'))$('#ae').onclick=agregarPersona;
+  if($('#pers'))$('#pers').onclick=personalizar;
+  if($('#nof'))$('#nof').onclick=()=>formOferta();
+  app.querySelectorAll('[data-ofe]').forEach(b=>b.onclick=()=>formOferta(ofl.find(o=>o.id==b.dataset.ofe)));
+  app.querySelectorAll('[data-oft]').forEach(b=>b.onclick=async()=>{const o=ofl.find(x=>x.id==b.dataset.oft);await rpc('guardar_oferta',{...T(),p_datos:{id:o.id,activa:!o.activa}});S.of=null;vMas()});
+  app.querySelectorAll('[data-an]').forEach(b=>b.onclick=async()=>{if(!confirm('¿Anular esta venta? Se descuenta de lo vendido y los productos vuelven al inventario.'))return;
+    try{await rpc('anular_venta',{...T(),p_venta:b.dataset.an});toast('Venta anulada');S.inv=null;S.me=await rpc('mi_negocio',T());vMas()}catch(e){toast(e.message)}});
   if($('#gu'))$('#gu').onclick=async()=>{await rpc('fijar_tasa_usdt',{...T(),p_tasa:+$('#tu').value||0});S.me=await rpc('mi_negocio',T());toast('Tasa USDT guardada');vMas()};
   document.querySelectorAll('#mons [data-mon]').forEach(b=>b.onclick=async()=>{if(b.dataset.mon==MON())return;
     if(!confirm('¿Cambiar la moneda de tus precios a '+b.textContent+'? Los números de tus precios se quedan igual (por ejemplo 40 pasa a ser 40 '+SIMB[b.dataset.mon]+').'))return;
     await rpc('fijar_moneda',{...T(),p_moneda:b.dataset.mon});localStorage.setItem('nw_met','');S.me=await rpc('mi_negocio',T());toast('Moneda cambiada');vMas()});
   if($('#gt'))$('#gt').onclick=async()=>{await rpc('fijar_tasa',{...T(),p_tasa:+$('#ta').value||0});S.me=await rpc('mi_negocio',T());toast('Tasa guardada');vMas()};
   $('#sal').onclick=async()=>{await rpc('salir',T()).catch(()=>{});S.token=null;localStorage.removeItem('nw_tok');pantallaEntrar()};
+}
+function personalizar(){
+  const n=S.me.negocio;let logo,col=n.color||PALETA[0],tema=n.tema||'claro',vista=n.vista||'grid';
+  const m=modal(`<h3>🎨 Personalizar</h3>
+   <label>Nombre del negocio</label><input id="pn" maxlength="60" value="${esc(n.nombre)}">
+   <label>Logo</label><div class="fila"><div class="ft" id="pl" style="width:64px;height:64px">${n.logo?`<img src="${esc(n.logo)}">`:esc(ini(n.nombre))}</div>
+    <label class="btn" style="margin:0;flex:1;color:var(--tx)">🖼️ Cambiar logo<input id="plf" type="file" accept="image/*" hidden></label>${n.logo?'<button class="btn" style="margin:0" id="plq">Quitar</button>':''}</div>
+   <label>Color</label><div class="paleta" id="pc">${PALETA.map(c=>`<button data-c="${c}" style="background:${c}" class="${c==col?'on':''}"></button>`).join('')}</div>
+   <label>Fondo</label><div class="metodos" id="pt"><button data-t="claro">☀️ Claro</button><button data-t="oscuro">🌙 Oscuro</button></div>
+   <label>Cómo se ven los productos al vender</label><div class="metodos" id="pv" style="grid-template-columns:1fr 1fr 1fr"><button data-v="grid">Cuadros</button><button data-v="chica">Pequeños</button><button data-v="lista">Lista</button></div>
+   <button class="btn p full" style="margin-top:16px" id="ok">Guardar</button>`);
+  const g=s=>m.querySelector(s);
+  const pint=()=>{m.querySelectorAll('#pc button').forEach(b=>b.classList.toggle('on',b.dataset.c==col));m.querySelectorAll('#pt button').forEach(b=>b.classList.toggle('on',b.dataset.t==tema));
+    m.querySelectorAll('#pv button').forEach(b=>b.classList.toggle('on',b.dataset.v==vista));color(col);aplicarTema({tema})};
+  m.querySelectorAll('#pc button').forEach(b=>b.onclick=()=>{col=b.dataset.c;pint()});m.querySelectorAll('#pt button').forEach(b=>b.onclick=()=>{tema=b.dataset.t;pint()});
+  m.querySelectorAll('#pv button').forEach(b=>b.onclick=()=>{vista=b.dataset.v;pint()});pint();
+  g('#plf').onchange=async e=>{if(!e.target.files[0])return;try{logo=await achicar(e.target.files[0],300,.7);g('#pl').innerHTML=`<img src="${logo}">`}catch(x){toast('No se pudo leer esa imagen')}};
+  if(g('#plq'))g('#plq').onclick=()=>{logo='';g('#pl').textContent=ini(g('#pn').value)};
+  const volver=()=>{color(n.color);aplicarTema(n)};m.addEventListener('click',e=>{if(e.target==m)volver()});
+  g('#ok').onclick=async()=>{const d={nombre:g('#pn').value.trim(),color:col,tema,vista};if(logo!==undefined)d.logo=logo;
+    try{g('#ok').disabled=true;await rpc('editar_mi_negocio',{...T(),p_datos:d});S.me=await rpc('mi_negocio',T());m.remove();color(S.me.negocio.color);aplicarTema(S.me.negocio);
+      document.title=S.me.negocio.nombre;nombreEnTelefono(S.me.negocio.nombre,S.me.negocio.color);toast('Listo');vMas()}catch(e){toast(e.message);g('#ok').disabled=false}};
+}
+async function formOferta(o){
+  const inv=await cargarInv();o=o||{tipo:'porcentaje'};let tipo=o.tipo;
+  const m=modal(`<h3>${o.id?'Editar oferta':'🎁 Nueva oferta'}</h3>
+   <label>Tipo</label><div class="metodos" id="ot" style="grid-template-columns:1fr 1fr 1fr"><button data-t="porcentaje">% Descuento</button><button data-t="lleva_paga">Lleva y paga</button><button data-t="anuncio">Solo aviso</button></div>
+   <label>Título (lo ven al vender)</label><input id="oti" maxlength="80" value="${esc(o.titulo||'')}" placeholder="Ej.: Martes de 2x1">
+   <label>Detalle (opcional)</label><input id="ode" maxlength="200" value="${esc(o.detalle||'')}">
+   <div id="ocampos"></div>
+   <button class="btn p full" style="margin-top:16px" id="ok">Guardar</button>${o.id?'<button class="btn full" style="margin-top:8px;color:var(--rojo)" id="obo">Borrar oferta</button>':''}`);
+  const g=s=>m.querySelector(s);
+  const opts=sel=>inv.filter(p=>p.precio>0).map(p=>`<option value="${p.id}"${p.id==sel?' selected':''}>${esc(p.nombre)}</option>`).join('');
+  const pint=()=>{m.querySelectorAll('#ot button').forEach(b=>b.classList.toggle('on',b.dataset.t==tipo));
+    g('#ocampos').innerHTML=tipo=='porcentaje'?`<div class="grid2"><div><label>Descuento %</label><input id="ova" type="number" inputmode="decimal" min="1" max="90" value="${o.valor||10}"></div>
+       <div><label>En</label><select id="opr"><option value="">Todos los productos</option>${opts(o.producto_id)}</select></div></div>`
+     :tipo=='lleva_paga'?`<label>Producto</label><select id="opr">${opts(o.producto_id)}</select><div class="grid2"><div><label>Lleva</label><input id="oll" type="number" inputmode="numeric" value="${o.lleva||2}"></div><div><label>Paga</label><input id="opa" type="number" inputmode="numeric" value="${o.paga||1}"></div></div>`
+     :'<p style="color:var(--mut);font-size:13px;margin-top:8px">Solo se muestra el aviso arriba al vender; no cambia los precios.</p>'};
+  m.querySelectorAll('#ot button').forEach(b=>b.onclick=()=>{tipo=b.dataset.t;pint()});pint();
+  g('#ok').onclick=async()=>{const d={id:o.id||'',tipo,titulo:g('#oti').value.trim(),detalle:g('#ode').value.trim()};
+    if(g('#opr'))d.producto_id=g('#opr').value;if(g('#ova'))d.valor=+g('#ova').value;if(g('#oll')){d.lleva=+g('#oll').value;d.paga=+g('#opa').value}
+    try{g('#ok').disabled=true;await rpc('guardar_oferta',{...T(),p_datos:d});m.remove();S.of=null;toast('Oferta guardada');vMas()}catch(e){toast(e.message);g('#ok').disabled=false}};
+  if(g('#obo'))g('#obo').onclick=async()=>{if(!confirm('¿Borrar esta oferta?'))return;await rpc('guardar_oferta',{...T(),p_datos:{id:o.id,borrar:true}});m.remove();S.of=null;vMas()};
 }
 function agregarPersona(){
   const roles=dueno()?['cajero','almacen','encargado','gerente','chef','cocinero','mesonero','barra']:['cajero','almacen','encargado','chef','cocinero','mesonero','barra'];
