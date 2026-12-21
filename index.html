@@ -102,7 +102,10 @@ let S={token:localStorage.getItem('nw_tok'),codigo:localStorage.getItem('nw_cod'
 if(!localStorage.getItem('nw_huella'))localStorage.setItem('nw_huella',crypto.randomUUID()+crypto.randomUUID());
 const HUELLA=localStorage.getItem('nw_huella');
 const DISP=(navigator.userAgentData&&navigator.userAgentData.platform||(/android/i.test(navigator.userAgent)?'Android':/iphone|ipad/i.test(navigator.userAgent)?'iPhone':'Computadora'))+' · '+new Date().toLocaleDateString('es-VE');
-const usd=n=>'$'+Number(n||0).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const dolar=n=>'$'+Number(n||0).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const MON=()=>(S.me&&S.me.negocio&&S.me.negocio.moneda)||'USD';
+const SIMB={USD:'$',EUR:'€',USDT:'USDT'},TASA_NOM={USD:'Dólar BCV',EUR:'Euro BCV',USDT:'USDT Binance'};
+const usd=n=>MON()=='EUR'?eur(n):MON()=='USDT'?usdt(n):dolar(n); // precios en la moneda del negocio
 const bs=n=>'Bs '+Number(n||0).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2});
 const eur=n=>'€'+Number(n||0).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2});
 const usdt=n=>Number(n||0).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2})+' USDT';
@@ -240,7 +243,7 @@ async function vInicio(){
   if(!yaInstalada())av+=`<button class="btn p full" style="margin:4px 0 10px" onclick="descargarApp()">📲 Descargar la app en este teléfono</button>`;
   marco(`${av}
    <div class="grid2">${jefe()?`<div class="kpi"><span>Vendido hoy</span><b>${usd(S.me.hoy.total)}</b><span>${S.me.hoy.n} ventas</span></div>`:''}
-    <div class="kpi"><span>Dólar BCV</span><b>${S.me.tasa?num(S.me.tasa,'L'):'—'}</b><span>Bs por $${n.tasa_manual?' (fijada por ti)':''}</span></div>
+    <div class="kpi"><span>${n.tasa_manual?'Tu tasa':TASA_NOM[MON()]}</span><b>${S.me.tasa?num(S.me.tasa,'L'):'—'}</b><span>Bs por ${SIMB[MON()]}</span></div>
     ${jefe()?'':`<div class="kpi"><span>Productos</span><b>${inv.length}</b></div>`}</div>
    <button class="grande" onclick="ir('vender')"><div class="ic">🛒</div><div><b>Vender</b><span>Toca los productos y cobra</span></div></button>
    <button class="grande" onclick="llegoMercancia()"><div class="ic">🚚</div><div><b>Llegó mercancía</b><span>Suma lo que entró al inventario</span></div></button>
@@ -312,8 +315,8 @@ function formProd(p){
     <div style="display:flex;flex-direction:column;gap:6px;flex:1"><label class="btn" style="margin:0;color:var(--tx)">📷 Tomar foto<input id="fo" type="file" accept="image/*" capture="environment" hidden></label>
     <label class="btn" style="margin:0;color:var(--tx)">🖼️ Elegir de la galería<input id="fo2" type="file" accept="image/*" hidden></label></div></div>
    ${nuevo||jefe()?`<label>Nombre</label><input id="no" value="${esc(p.nombre||'')}" maxlength="80">
-   <div class="grid2"><div><label>Precio de venta $</label><input id="pr" type="number" step="0.01" inputmode="decimal" value="${p.precio??''}"></div>
-   <div><label>Costo $ ${jefe()?'':'(lo ve el dueño)'}</label><input id="co" type="number" step="0.01" inputmode="decimal" value="${p.costo??''}"></div></div>
+   <div class="grid2"><div><label>Precio de venta ${SIMB[MON()]}</label><input id="pr" type="number" step="0.01" inputmode="decimal" value="${p.precio??''}"></div>
+   <div><label>Costo ${SIMB[MON()]} ${jefe()?'':'(lo ve el dueño)'}</label><input id="co" type="number" step="0.01" inputmode="decimal" value="${p.costo??''}"></div></div>
    ${nuevo?`<div class="grid2"><div><label>Se vende por</label><select id="un">${Object.entries({u:'Unidad',L:'Litro',kg:'Kilo',m:'Metro'}).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
    <div><label>Cuántos hay ahora</label><input id="st" type="number" step="any" inputmode="decimal" value="0"></div></div>`:''}
    <div class="grid2"><div><label>Avisar cuando queden</label><input id="al" type="number" step="any" inputmode="decimal" value="${p.alerta??0}"></div>
@@ -347,7 +350,7 @@ async function vVender(){
     if(!(S.carro[id]>0))delete S.carro[id];vVender()});
   app.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{const p=S.inv.find(x=>x.id==b.dataset.id);
     if(p.unidad!='u'){const c=prompt('¿Cuántos '+(UNI[p.unidad]||p.unidad)+' de '+p.nombre+'?\n(o escribe $ y el monto, ej: $1)');if(!c)return;
-      const v=c.trim().startsWith('$')?(+c.replace(/[^0-9.,]/g,'').replace(',','.'))/p.precio:+c.replace(',','.');if(!(v>0))return;S.carro[p.id]=(S.carro[p.id]||0)+Math.round(v*1000)/1000}
+      const v=/^[$€]/.test(c.trim())?(+c.replace(/[^0-9.,]/g,'').replace(',','.'))/p.precio:+c.replace(',','.');if(!(v>0))return;S.carro[p.id]=(S.carro[p.id]||0)+Math.round(v*1000)/1000}
     else S.carro[p.id]=(S.carro[p.id]||0)+1;vVender()});
 }
 function sumar(p){S.carro[p.id]=(S.carro[p.id]||0)+1;toast('+1 '+p.nombre)}
@@ -355,8 +358,8 @@ function totalCarro(){return Object.entries(S.carro).reduce((s,[id,c])=>{const p
 function pintarCarro(){document.querySelector('.carro')?.remove();const n=Object.keys(S.carro).length;if(!n)return;
   const b=document.createElement('button');b.className='carro';b.innerHTML=`<span>🛒 ${n} producto${n>1?'s':''}</span><span>${usd(totalCarro())} · Cobrar →</span>`;b.onclick=cobrar;document.body.appendChild(b)}
 function cobrar(){
-  const tasa=S.me.tasa||0,te=S.me.tasa_eur||0,tu=S.me.tasa_usdt||0;let met=localStorage.getItem('nw_met')||'efectivo_usd';if(!MET.find(x=>x[0]==met))met='efectivo_usd';
-  const en=(t,mo)=>mo=='VES'?bs(t*tasa):mo=='EUR'?eur(t):mo=='USDT'?usdt(t):usd(t);
+  const tasa=S.me.tasa||0,te=S.me.tasa_eur||0,tu=S.me.tasa_usdt||0;const md={USD:'efectivo_usd',EUR:'efectivo_eur',USDT:'usdt'}[MON()];let met=localStorage.getItem('nw_met')||md;if(!MET.find(x=>x[0]==met))met=md;
+  const en=(t,mo)=>mo=='VES'?bs(t*tasa):mo=='EUR'?eur(t):mo=='USDT'?usdt(t):dolar(t);
   const pint=()=>{const t=totalCarro(),mo=MET.find(x=>x[0]==met)[2];
     m.querySelector('.hoja').innerHTML=`<h3>Cobrar</h3>${Object.entries(S.carro).map(([id,c])=>{const p=S.inv.find(x=>x.id==id);return `<div class="lin"><div class="t">${esc(p.nombre)}<small>${usd(p.precio)} × ${num(c,p.unidad)}</small></div>
       <button class="mas" data-m="${id}">−</button><b style="min-width:62px;text-align:right">${usd(p.precio*c)}</b><button class="mas" data-p="${id}">+</button></div>`}).join('')}
@@ -385,9 +388,11 @@ async function vMas(){
    ${eq?`<h2>👥 Equipo (${eq.usuarios.filter(u=>u.activo).length} de ${eq.max_usuarios})</h2><div class="kpi">${eq.usuarios.filter(u=>u.activo).map(u=>`<div class="lin"><div class="t">${esc(u.nombre)}<small>${ROL[u.rol]}</small></div>${dueno()&&u.rol!='dueno'?`<button class="btn s" data-qu="${u.id}">Quitar</button>`:''}</div>`).join('')}
      <button class="btn p full" style="margin-top:10px" id="ae">＋ Agregar persona</button></div>`:''}
    <h2>🧾 Ventas de hoy (${vh.length})</h2><div class="kpi">${vh.slice(0,40).map(v=>`<div class="lin"><div class="t">${v.items.map(i=>esc(i.nombre)+' ×'+num(i.cantidad,i.unidad)).join(', ')}<small>${v.hora} · ${esc(v.quien)} · ${(MET.find(x=>x[0]==v.metodo)||['','?'])[1]}</small></div><b>${usd(v.total)}</b></div>`).join('')||'<div class="vacio">Todavía no hay ventas hoy</div>'}</div>
-   ${eq?`<h2>💵 Tasas del día</h2><div class="kpi"><div style="color:var(--mut);font-size:13.5px">La app usa sola la tasa del BCV. Si quieres usar otra, escríbela aquí (0 = volver a la del BCV).</div>
+   ${dueno()?`<h2>💱 Moneda de tus precios</h2><div class="kpi"><div style="color:var(--mut);font-size:13.5px">Tus precios están en esta moneda y la calculadora cobra en ella. Los bolívares se calculan con su tasa.</div>
+     <div class="metodos" id="mons" style="margin-top:8px">${['USD','EUR','USDT'].map(k=>`<button class="${MON()==k?'on':''}" data-mon="${k}">${{USD:'Dólares $',EUR:'Euros €',USDT:'USDT'}[k]}</button>`).join('')}</div></div>`:''}
+   ${eq?`<h2>💵 Tasa del día</h2><div class="kpi"><div style="color:var(--mut);font-size:13.5px">Ahora usa la tasa ${TASA_NOM[MON()]}${MON()=='USDT'?' (la más alta de compra)':''}, sola. Si quieres usar otra, escríbela aquí (0 = volver a la automática).</div>
      <div class="fila" style="margin-top:8px"><input id="ta" type="number" step="0.01" inputmode="decimal" value="${n.tasa_manual||''}" placeholder="${num(S.me.tasa,'L')}"><button class="btn p" id="gt">Guardar</button></div>
-     <div style="color:var(--mut);font-size:13px;margin-top:10px">Dólares, euros y USDT se cobran al mismo número ($40 = 40 € = 40 USDT). Solo los bolívares usan la tasa.${S.me.tasa_usdt?` USDT en Binance hoy: <b>${num(S.me.tasa_usdt,'L')}</b> Bs (por si quieres usarla arriba).`:''}</div></div>`:''}
+     <div style="color:var(--mut);font-size:13px;margin-top:10px">Hoy: Dólar BCV ${num(S.me.tasa_bcv||0,'L')} · Euro BCV ${num(S.me.tasa_eur||0,'L')} · USDT Binance ${num(S.me.tasa_usdt||0,'L')}</div></div>`:''}
    <h2>🏪 Mi negocio</h2><div class="kpi"><div class="lin"><div class="t">Código para entrar</div><b>${esc(n.codigo)}</b></div><div class="lin"><div class="t">Plan</div><b>${esc(n.plan)}</b></div>
     <div class="lin"><div class="t">Pagado hasta</div><b>${n.vence_en?new Date(n.vence_en+'T12:00').toLocaleDateString('es-VE'):'—'}</b></div></div>
    ${yaInstalada()?'':'<button class="btn p full btn-inst" style="margin-top:14px" onclick="descargarApp()">📲 Descargar la app en este teléfono</button>'}
@@ -397,6 +402,9 @@ async function vMas(){
   app.querySelectorAll('[data-qu]').forEach(b=>b.onclick=async()=>{if(!confirm('¿Quitar a esta persona? Se cierra su sesión.'))return;await rpc('quitar_empleado',{...T(),p_usuario:b.dataset.qu});vMas()});
   if($('#ae'))$('#ae').onclick=agregarPersona;
   if($('#gu'))$('#gu').onclick=async()=>{await rpc('fijar_tasa_usdt',{...T(),p_tasa:+$('#tu').value||0});S.me=await rpc('mi_negocio',T());toast('Tasa USDT guardada');vMas()};
+  document.querySelectorAll('#mons [data-mon]').forEach(b=>b.onclick=async()=>{if(b.dataset.mon==MON())return;
+    if(!confirm('¿Cambiar la moneda de tus precios a '+b.textContent+'? Los números de tus precios se quedan igual (por ejemplo 40 pasa a ser 40 '+SIMB[b.dataset.mon]+').'))return;
+    await rpc('fijar_moneda',{...T(),p_moneda:b.dataset.mon});localStorage.setItem('nw_met','');S.me=await rpc('mi_negocio',T());toast('Moneda cambiada');vMas()});
   if($('#gt'))$('#gt').onclick=async()=>{await rpc('fijar_tasa',{...T(),p_tasa:+$('#ta').value||0});S.me=await rpc('mi_negocio',T());toast('Tasa guardada');vMas()};
   $('#sal').onclick=async()=>{await rpc('salir',T()).catch(()=>{});S.token=null;localStorage.removeItem('nw_tok');pantallaEntrar()};
 }
